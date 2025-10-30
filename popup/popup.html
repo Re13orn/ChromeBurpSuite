@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Chrome Burp Suite</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="popup-container">
+    <div class="header">
+      <h1>Chrome Burp Suite</h1>
+      <div class="status-indicator" id="status-indicator">
+        <span class="status-dot"></span>
+        <span class="status-text">Ready</span>
+      </div>
+    </div>
+    
+    <div class="quick-controls">
+      <div class="control-group">
+        <label>拦截请求</label>
+        <button id="toggle-intercept" class="toggle-btn">启用拦截</button>
+      </div>
+      
+      <div class="control-group">
+        <label>请求计数</label>
+        <span id="request-count">0</span>
+      </div>
+    </div>
+    
+    <div class="actions">
+      <button id="open-devtools" class="primary-btn">打开 DevTools 面板</button>
+      <button id="clear-history" class="secondary-btn">清除历史</button>
+    </div>
+    
+    <div class="footer">
+      <span class="version">v1.0.0</span>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>

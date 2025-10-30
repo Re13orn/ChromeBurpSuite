@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Request Intercepted - Chrome Burp Suite</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .title {
+            color: #ea4335;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+        .url-info {
+            background: #f1f3f4;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-family: monospace;
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .btn-forward {
+            background: #34a853;
+            color: white;
+        }
+        .btn-drop {
+            background: #ea4335;
+            color: white;
+        }
+        .btn-modify {
+            background: #1a73e8;
+            color: white;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            padding: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="title">🚨 Request Intercepted</div>
+        
+        <div class="url-info">
+            <strong>URL:</strong> <span id="intercepted-url"></span><br>
+            <strong>Method:</strong> <span id="intercepted-method">GET</span><br>
+            <strong>Time:</strong> <span id="intercepted-time"></span>
+        </div>
+        
+        <div>
+            <strong>Request Details:</strong>
+            <textarea id="request-details" placeholder="Loading request details..."></textarea>
+        </div>
+        
+        <div class="actions">
+            <button class="btn btn-forward" id="forward-btn">✅ Forward</button>
+            <button class="btn btn-drop" id="drop-btn">❌ Drop</button>
+            <button class="btn btn-modify" id="modify-btn">✏️ Modify & Send</button>
+        </div>
+    </div>
+
+    <script>
+        // 从URL参数获取被拦截的请求信息
+        const urlParams = new URLSearchParams(window.location.search);
+        const originalUrl = urlParams.get('url') || 'Unknown URL';
+        
+        document.getElementById('intercepted-url').textContent = originalUrl;
+        document.getElementById('intercepted-time').textContent = new Date().toLocaleString();
+        
+        // 构造请求详情
+        const requestDetails = `GET ${new URL(originalUrl).pathname}${new URL(originalUrl).search} HTTP/1.1
+Host: ${new URL(originalUrl).host}
+User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Accept-Language: en-US,en;q=0.5
+Accept-Encoding: gzip, deflate, br
+Connection: keep-alive
+Upgrade-Insecure-Requests: 1`;
+        
+        document.getElementById('request-details').value = requestDetails;
+        
+        function forwardRequest() {
+            // 转发：直接跳转到原始URL
+            alert('Request forwarded!');
+            window.location.href = originalUrl;
+        }
+        
+        function dropRequest() {
+            // 丢弃：显示阻止页面
+            document.body.innerHTML = `
+                <div class="container">
+                    <div class="title" style="color: #ea4335;">❌ Request Dropped</div>
+                    <p>The request to <code>${originalUrl}</code> has been dropped.</p>
+                    <button id="go-back-btn" class="btn" style="background: #1a73e8; color: white;">Go Back</button>
+                </div>
+            `;
+            
+            // 添加Go Back按钮事件监听器
+            document.getElementById('go-back-btn').addEventListener('click', () => {
+                history.back();
+            });
+        }
+        
+        function modifyAndSend() {
+            // 修改后发送：获取修改后的内容并通过扩展发送
+            const modifiedRequest = document.getElementById('request-details').value;
+            
+            // 通知扩展发送修改后的请求
+            if (chrome.runtime) {
+                chrome.runtime.sendMessage({
+                    action: 'send-modified-request',
+                    originalUrl: originalUrl,
+                    modifiedRequest: modifiedRequest
+                });
+            }
+            
+            alert('Modified request sent via extension!');
+        }
+        
+        // 添加事件监听器
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('forward-btn').addEventListener('click', forwardRequest);
+            document.getElementById('drop-btn').addEventListener('click', dropRequest);
+            document.getElementById('modify-btn').addEventListener('click', modifyAndSend);
+        });
+    </script>
+</body>
+</html>

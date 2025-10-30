@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Chrome Burp Suite",
+  "version": "1.0.0",
+  "description": "一个模仿 BurpSuite 的 Chrome 扩展，用于拦截、修改和重放 HTTP/HTTPS 请求",
+  
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab",
+    "scripting",
+    "webRequest",
+    "declarativeNetRequestWithHostAccess",
+    "debugger"
+  ],
+  
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  
+  "background": {
+    "service_worker": "background.js"
+  },
+  
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Chrome Burp Suite"
+  },
+  
+  "devtools_page": "devtools/devtools.html",
+  
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/*", "content/injected.js", "intercept-handler.html"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  
+  "icons": {
+    "16": "assets/icon-16.png",
+    "48": "assets/icon-48.png",
+    "128": "assets/icon-128.png"
+  }
+}

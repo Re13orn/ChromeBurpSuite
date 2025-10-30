@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Chrome Burp Suite</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar" role="banner">
+      <div class="brand">
+        <span class="brand-title">Chrome Burp Suite</span>
+      </div>
+      <nav class="tab-group" data-tab-group="main" role="tablist" aria-label="Primary navigation">
+        <button id="proxy-tab" class="tab is-active" role="tab" aria-selected="true" data-target="proxy-panel">Proxy</button>
+        <button id="repeater-tab" class="tab" role="tab" aria-selected="false" data-target="repeater-panel">Repeater</button>
+      </nav>
+      <div class="top-actions">
+        <span id="panel-status" class="status-pill is-muted">Ready</span>
+      </div>
+    </header>
+
+    <main class="panel-stack" role="main">
+      <section id="proxy-panel" class="panel is-active" data-panel="proxy" role="tabpanel" aria-labelledby="proxy-tab">
+        <header class="sub-bar">
+          <nav class="tab-group" data-tab-group="proxy" role="tablist" aria-label="Proxy sections">
+            <button class="tab is-active" role="tab" aria-selected="true" data-target="intercept-panel">Intercept</button>
+            <button class="tab" role="tab" aria-selected="false" data-target="history-panel">HTTP history</button>
+            <button class="tab" role="tab" aria-selected="false" data-target="options-panel">Options</button>
+          </nav>
+        </header>
+
+        <section id="intercept-panel" class="sub-panel is-active" data-subpanel="intercept" role="tabpanel">
+          <div class="split split--columns intercept-layout">
+            <aside class="card intercept-controls">
+              <header class="card-header">
+                <h2>Intercept Controls</h2>
+              </header>
+              <div class="card-body">
+                <div class="button-stack">
+                  <button id="intercept-toggle" class="btn btn-primary" type="button">Intercept is off</button>
+                  <button id="debugger-toggle" class="btn btn-secondary" type="button" title="Enable debugger mode to capture response bodies (shows debugging banner)">Debugger is off</button>
+                </div>
+                <div class="button-stack">
+                  <button id="forward-btn" class="btn btn-ghost" type="button" disabled>Forward</button>
+                  <button id="drop-btn" class="btn btn-ghost" type="button" disabled>Drop</button>
+                  <button id="send-to-repeater-intercept-btn" class="btn btn-ghost" type="button" disabled>Send to Repeater</button>
+                </div>
+                <div class="intercept-queue" aria-label="Intercept queue">
+                  <header class="intercept-queue-header">
+                    <h3>Queued Requests</h3>
+                    <span id="intercept-queue-count" class="queue-count">0</span>
+                  </header>
+                  <div id="intercept-queue-list" class="intercept-queue-list" role="list"></div>
+                  <div class="intercept-queue-actions">
+                    <button id="intercept-prev" class="btn btn-ghost btn-xs" type="button" title="Previous request">◀</button>
+                    <button id="intercept-next" class="btn btn-ghost btn-xs" type="button" title="Next request">▶</button>
+                  </div>
+                </div>
+              </div>
+              <footer class="card-footer helper-text">
+                Intercept pauses matching requests before they leave the browser. Rewrite rules run automatically before you forward.
+              </footer>
+            </aside>
+
+            <section class="card intercept-editor">
+              <header class="card-header intercept-header">
+                <div>
+                  <h2>Current Request</h2>
+                  <p class="helper-text" id="intercept-meta">Idle</p>
+                </div>
+                <div class="intercept-status-group">
+                  <span class="status-pill" id="intercept-status-intercept">Intercept off</span>
+                  <span class="status-pill" id="intercept-status-debugger">Debugger off</span>
+                  <span class="status-pill" id="intercept-status-rewrite">Rewrite idle</span>
+                </div>
+              </header>
+              <div class="intercept-status-message" id="intercept-status-message" hidden></div>
+              <div class="card-body editor-body intercept-body">
+                <div class="intercept-diff">
+                  <div class="intercept-column">
+                    <header class="intercept-column-header">
+                      <span>Original</span>
+                    </header>
+                    <textarea id="intercept-original" class="code-input intercept-original" spellcheck="false" readonly placeholder="原始请求内容"></textarea>
+                  </div>
+                  <div class="intercept-column">
+                    <header class="intercept-column-header">
+                      <span>Modified</span>
+                      <div class="intercept-column-actions">
+                        <button id="intercept-reset-rewrite" class="btn btn-ghost btn-xs" type="button">Reset to rewrite</button>
+                        <button id="intercept-reset-original" class="btn btn-ghost btn-xs" type="button">Reset to original</button>
+                        <button id="intercept-copy-modified" class="btn btn-ghost btn-xs" type="button">Copy</button>
+                      </div>
+                    </header>
+                    <textarea id="intercept-modified" class="code-input intercept-modified" spellcheck="false" placeholder="编辑修改后的请求"></textarea>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="history-panel" class="sub-panel" data-subpanel="history" role="tabpanel">
+          <div class="split split--rows" data-split="history">
+            <section class="card history-panel" id="history-list">
+              <header class="card-header">
+                <div class="history-header">
+                  <h2>HTTP History</h2>
+                  <p class="helper-text">Latest requests appear first. Use filters to focus on interesting traffic.</p>
+                </div>
+                <div class="history-actions">
+                  <button id="advanced-filter-btn" class="btn btn-secondary" type="button">Advanced Filter</button>
+                  <button id="filter-presets-btn" class="btn btn-secondary" type="button">Quick Filters</button>
+                  <button id="clear-history" class="btn btn-ghost" type="button">Clear</button>
+                  <button id="column-manager-btn" class="btn btn-ghost btn-xs" type="button" title="Manage visible columns">Columns ▾</button>
+                </div>
+              </header>
+              <div class="card-body table-body">
+                <div class="history-quick-filters">
+                  <div class="filter-field">
+                    <label for="history-filter-host">Host</label>
+                    <input type="text" id="history-filter-host" class="input input-xs" placeholder="example.com">
+                  </div>
+                  <div class="filter-field">
+                    <label for="history-method-tabs">Method</label>
+                    <div id="history-method-tabs" class="pill-tabs pill-tabs--compact" role="tablist" aria-label="Method filter">
+                      <button type="button" class="pill" data-method="" role="tab" aria-selected="true">All</button>
+                      <button type="button" class="pill" data-method="GET" role="tab" aria-selected="false">GET</button>
+                      <button type="button" class="pill" data-method="POST" role="tab" aria-selected="false">POST</button>
+                      <button type="button" class="pill" data-method="PUT" role="tab" aria-selected="false">PUT</button>
+                      <button type="button" class="pill" data-method="DELETE" role="tab" aria-selected="false">DELETE</button>
+                      <button type="button" class="pill" data-method="PATCH" role="tab" aria-selected="false">PATCH</button>
+                      <button type="button" class="pill" data-method="OPTIONS" role="tab" aria-selected="false">OPTIONS</button>
+                      <button type="button" class="pill" data-method="HEAD" role="tab" aria-selected="false">HEAD</button>
+                    </div>
+                  </div>
+                  <div class="filter-field">
+                    <label for="history-status-tabs">Status</label>
+                    <div id="history-status-tabs" class="pill-tabs pill-tabs--compact" role="tablist" aria-label="Status filter">
+                      <button type="button" class="pill" data-status="" role="tab" aria-selected="true">All</button>
+                      <button type="button" class="pill" data-status="2xx" role="tab" aria-selected="false">2xx</button>
+                      <button type="button" class="pill" data-status="3xx" role="tab" aria-selected="false">3xx</button>
+                      <button type="button" class="pill" data-status="4xx" role="tab" aria-selected="false">4xx</button>
+                      <button type="button" class="pill" data-status="5xx" role="tab" aria-selected="false">5xx</button>
+                    </div>
+                  </div>
+                  <div class="filter-field push-right">
+                    <button id="history-reset-quick-filters" class="btn btn-ghost btn-xs" type="button">Reset</button>
+                  </div>
+                </div>
+                <div class="history-toolbar">
+                  <div class="history-search-group">
+                    <label for="history-search-input" class="visually-hidden">Search history</label>
+                    <input id="history-search-input" class="input input-sm" type="search" placeholder="Search URL, host, status…" aria-label="Search history">
+                    <button id="history-search-clear" class="btn btn-ghost btn-xs" type="button" title="Clear search" hidden>Clear</button>
+                    <span id="history-search-counter" class="search-counter" hidden>0 results</span>
+                  </div>
+                  <span id="filter-status" class="status-pill is-info" hidden></span>
+                </div>
+                <div class="table-wrapper">
+                  <table id="history-table" class="data-table">
+                    <thead id="history-table-head">
+                      <tr id="history-header-row"></tr>
+                    </thead>
+                    <tbody id="history-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <div class="split-resizer" data-orientation="horizontal" role="separator" aria-label="Resize history panes" aria-orientation="horizontal" tabindex="0"></div>
+
+            <section class="card viewer-panel" id="history-viewer">
+              <header class="card-header">
+                <nav class="pill-tabs" data-tab-group="history-viewer" role="tablist">
+                  <button class="pill is-active" role="tab" aria-selected="true" data-target="request-view">Request</button>
+                  <button class="pill" role="tab" aria-selected="false" data-target="response-view">Response</button>
+                </nav>
+                <button id="send-to-repeater-btn" class="btn btn-secondary" type="button" disabled>Send to Repeater</button>
+                <button id="history-collapse-btn" class="btn btn-ghost btn-collapse" type="button" aria-expanded="true" aria-controls="history-viewer">Hide details</button>
+              </header>
+              <div class="card-body viewer-body">
+                <div id="request-view" class="viewer-section is-active" role="tabpanel" aria-label="Request details">
+                  <div class="viewer-section-header">
+                    <nav class="pill-tabs pill-tabs--compact" data-tab-group="request-detail-tabs" role="tablist">
+                      <button class="pill is-active" data-target="request-raw" role="tab" aria-selected="true">Raw</button>
+                      <button class="pill" data-target="request-pretty" role="tab" aria-selected="false">Pretty</button>
+                      <button class="pill" data-target="request-headers" role="tab" aria-selected="false">Headers</button>
+                      <button class="pill" data-target="request-hex" role="tab" aria-selected="false">Hex</button>
+                    </nav>
+                    <div class="viewer-actions" data-scope="request">
+                      <div class="viewer-actions-group">
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="request-url">Copy URL</button>
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="request-host">Copy Host</button>
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="request-headers">Copy Headers</button>
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="request-body">Copy Body</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="request-raw" class="viewer-text is-active" role="tabpanel">
+                    <pre id="request-raw-content" class="code-block"></pre>
+                  </div>
+                  <div id="request-pretty" class="viewer-text" role="tabpanel">
+                    <pre id="request-pretty-content" class="code-block pretty-block"></pre>
+                  </div>
+                  <div id="request-headers" class="viewer-text" role="tabpanel">
+                    <pre id="request-headers-content" class="code-block"></pre>
+                  </div>
+                  <div id="request-hex" class="viewer-text" role="tabpanel">
+                    <pre id="request-hex-content" class="code-block"></pre>
+                  </div>
+                </div>
+
+                <div id="response-view" class="viewer-section" role="tabpanel" aria-label="Response details">
+                  <div class="viewer-section-header">
+                    <nav class="pill-tabs pill-tabs--compact" data-tab-group="response-detail-tabs" role="tablist">
+                      <button class="pill is-active" data-target="response-raw" role="tab" aria-selected="true">Raw</button>
+                      <button class="pill" data-target="response-pretty" role="tab" aria-selected="false">Pretty</button>
+                      <button class="pill" data-target="response-headers" role="tab" aria-selected="false">Headers</button>
+                      <button class="pill" data-target="response-hex" role="tab" aria-selected="false">Hex</button>
+                    </nav>
+                    <div class="viewer-actions" data-scope="response">
+                      <div class="viewer-actions-group viewer-actions-group--copy">
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="response-status">Copy Status</button>
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="response-headers">Copy Headers</button>
+                        <button class="btn btn-ghost btn-xs btn-copy" type="button" data-copy="response-body">Copy Body</button>
+                      </div>
+                      <div class="viewer-search" data-scope="response">
+                        <input id="response-search-input" class="input input-xs" type="search" placeholder="Search response…" aria-label="Search response body">
+                        <div class="viewer-search-controls">
+                          <button id="response-search-prev" class="btn btn-ghost btn-xs" type="button" title="Previous match" disabled>◀</button>
+                          <button id="response-search-next" class="btn btn-ghost btn-xs" type="button" title="Next match" disabled>▶</button>
+                          <span id="response-search-count" class="search-counter" hidden>0 / 0</span>
+                          <label class="search-filter">
+                            <input type="checkbox" id="response-search-filter">
+                            <span>Only matches</span>
+                          </label>
+                        </div>
+                      </div>
+                      <div class="viewer-actions-group viewer-actions-group--trailing">
+                        <button id="refresh-response-btn" class="btn btn-ghost btn-xs" type="button">🔄 Refresh</button>
+                      </div>
+                    </div>
+                    <div id="response-warning-banner" class="viewer-banner" hidden></div>
+                    <div id="response-search-summary" class="response-search-summary" hidden></div>
+                  </div>
+                  <div id="response-raw" class="viewer-text is-active" role="tabpanel">
+                    <pre id="response-raw-content" class="code-block"></pre>
+                  </div>
+                  <div id="response-pretty" class="viewer-text" role="tabpanel">
+                    <pre id="response-pretty-content" class="code-block pretty-block"></pre>
+                  </div>
+                  <div id="response-headers" class="viewer-text" role="tabpanel">
+                    <pre id="response-headers-content" class="code-block"></pre>
+                  </div>
+                  <div id="response-hex" class="viewer-text" role="tabpanel">
+                    <pre id="response-hex-content" class="code-block"></pre>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="options-panel" class="sub-panel" data-subpanel="options" role="tabpanel">
+          <div class="options-grid">
+            <section class="card">
+              <header class="card-header">
+                <h2>URL Intercept Rules</h2>
+                <p class="helper-text">Requests to matching domains pause automatically.</p>
+              </header>
+              <div class="card-body">
+                <form class="form-inline" id="intercept-rule-form">
+                  <input type="text" id="intercept-domain" class="input" placeholder="api.example.com">
+                  <input type="text" id="intercept-path" class="input" placeholder="/api/*" title="可选，支持 * 或 /regex/">
+                  <button id="add-intercept-rule-btn" class="btn btn-primary" type="button">Add Rule</button>
+                </form>
+                <div id="intercept-rules-list" class="rule-list"></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <header class="card-header">
+                <h2>Match and replace</h2>
+                <p class="helper-text">Apply automated request/response modifications.</p>
+              </header>
+              <div class="card-body">
+                <button id="add-rule-btn" class="btn btn-primary" type="button">Add Rule</button>
+                <div id="rules-list" class="rule-list"></div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </section>
+
+      <section id="repeater-panel" class="panel" data-panel="repeater" role="tabpanel" aria-labelledby="repeater-tab">
+        <header class="card-header repeater-header">
+          <h2>Repeater</h2>
+          <div class="repeater-actions">
+            <button id="add-repeater-tab" class="btn btn-secondary" type="button">New Tab</button>
+          </div>
+        </header>
+
+        <div class="repeater-content">
+          <nav id="repeater-tabs" class="repeater-tablist" aria-label="Repeater tabs"></nav>
+          <div id="repeater-tab-contents" class="repeater-panels"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="rule-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="rule-modal-title">
+    <div class="modal-content modal-content--medium">
+      <header class="modal-header">
+        <h2 id="rule-modal-title">Create Rule</h2>
+        <button class="modal-close" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="rule-type">Rule Type</label>
+          <select id="rule-type" class="input">
+            <option value="request-header">Request header</option>
+            <option value="request-body">Request body</option>
+            <option value="request-url">Request URL</option>
+            <option value="response-header">Response header</option>
+            <option value="response-body">Response body</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="rule-match">Match</label>
+          <textarea id="rule-match" class="input input--textarea" placeholder="匹配内容"></textarea>
+        </div>
+        <div class="form-group form-check">
+          <input type="checkbox" id="rule-regex">
+          <label for="rule-regex">Use regular expression</label>
+        </div>
+        <div class="form-group">
+          <label for="rule-replace">Replace</label>
+          <textarea id="rule-replace" class="input input--textarea" placeholder="替换内容"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="rule-comment">Comment</label>
+          <input type="text" id="rule-comment" class="input" placeholder="规则说明">
+        </div>
+        <div class="form-group form-check">
+          <input type="checkbox" id="rule-enabled" checked>
+          <label for="rule-enabled">Enabled</label>
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button id="save-rule-btn" class="btn btn-primary" type="button">OK</button>
+        <button id="cancel-rule-btn" class="btn btn-ghost" type="button">Cancel</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="filter-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="filter-modal-title">
+    <div class="modal-content modal-content--large">
+      <header class="modal-header">
+        <h2 id="filter-modal-title">Advanced Filters</h2>
+        <button class="modal-close" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="modal-body modal-body--columns">
+        <section class="modal-section">
+          <h3>Basic</h3>
+          <label class="form-row">
+            <span>URL contains</span>
+            <input type="text" id="filter-url" class="input" placeholder="example.com, /api/, ...">
+          </label>
+          <label class="form-row">
+            <span>Method</span>
+            <select id="filter-method" class="input" multiple>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+              <option value="PATCH">PATCH</option>
+              <option value="OPTIONS">OPTIONS</option>
+            </select>
+          </label>
+          <label class="form-row">
+            <span>Status</span>
+            <input type="text" id="filter-status-input" class="input" placeholder="200, 4xx, 5xx">
+          </label>
+          <label class="form-row">
+            <span>MIME type</span>
+            <input type="text" id="filter-mime" class="input" placeholder="application/json, text/html">
+          </label>
+        </section>
+
+        <section class="modal-section">
+          <h3>Advanced</h3>
+          <label class="form-row">
+            <span>Response size</span>
+            <div class="input-inline">
+              <select id="filter-size-operator" class="input input--small">
+                <option value=">">&gt;</option>
+                <option value="<">&lt;</option>
+                <option value="=">=</option>
+              </select>
+              <input type="number" id="filter-size" class="input input--small" placeholder="bytes">
+            </div>
+          </label>
+          <label class="form-row">
+            <span>Response time</span>
+            <div class="input-inline">
+              <select id="filter-time-operator" class="input input--small">
+                <option value=">">&gt;</option>
+                <option value="<">&lt;</option>
+                <option value="=">=</option>
+              </select>
+              <input type="number" id="filter-time" class="input input--small" placeholder="ms">
+            </div>
+          </label>
+          <div class="form-group">
+            <h4>Defaults</h4>
+            <label class="form-check">
+              <input type="checkbox" id="filter-hide-js" checked>
+              <span>Hide JavaScript</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" id="filter-hide-images" checked>
+              <span>Hide Images</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" id="filter-hide-css">
+              <span>Hide CSS</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" id="filter-hide-fonts">
+              <span>Hide Fonts</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="modal-section">
+          <h3>Exclude</h3>
+          <label class="form-row">
+            <span>Host patterns</span>
+            <textarea id="filter-exclude-hosts" class="input input--textarea" placeholder="example.com&#10;*.static.com"></textarea>
+            <span class="helper-text">一行一个，可使用 * 通配符或 /regex/。</span>
+          </label>
+          <label class="form-row">
+            <span>Path patterns</span>
+            <textarea id="filter-exclude-paths" class="input input--textarea" placeholder="/healthcheck&#10;/static/*"></textarea>
+          </label>
+          <label class="form-row">
+            <span>URL keywords</span>
+            <textarea id="filter-exclude-keywords" class="input input--textarea" placeholder="debug&#10;analytics"></textarea>
+          </label>
+        </section>
+      </div>
+      <footer class="modal-footer">
+        <button id="apply-filters-btn" class="btn btn-primary" type="button">Apply</button>
+        <button id="clear-filters-btn" class="btn btn-secondary" type="button">Clear</button>
+        <button id="cancel-filter-btn" class="btn btn-ghost" type="button">Cancel</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="quick-filters" class="dropdown-menu" role="menu">
+    <button class="dropdown-item" data-filter="images">🖼️ Hide Images</button>
+    <button class="dropdown-item" data-filter="js">📜 Hide JavaScript</button>
+    <button class="dropdown-item" data-filter="css">🎨 Hide CSS</button>
+    <button class="dropdown-item" data-filter="errors">❌ Errors Only</button>
+    <button class="dropdown-item" data-filter="api">🔗 API Calls</button>
+    <button class="dropdown-item" data-filter="all">🔄 Show All</button>
+  </div>
+
+  <div id="column-manager" class="dropdown-menu column-menu" role="menu">
+    <div class="column-menu-header">
+      <span>Columns</span>
+      <button id="column-manager-close" class="btn btn-ghost btn-xs" type="button">✕</button>
+    </div>
+    <div id="column-manager-options" class="column-menu-body"></div>
+  </div>
+
+  <div id="history-context-menu" class="context-menu" role="menu">
+    <div class="context-menu-group">
+      <button class="context-menu-item" data-action="send-repeater">Send to Repeater</button>
+      <button class="context-menu-item" data-action="send-filter">Send to Filter</button>
+    </div>
+    <div class="context-menu-separator"></div>
+    <div class="context-menu-group">
+      <button class="context-menu-item" data-action="copy-url">Copy URL</button>
+      <button class="context-menu-item" data-action="copy-host">Copy Host</button>
+      <button class="context-menu-item" data-action="copy-headers">Copy Headers</button>
+      <button class="context-menu-item" data-action="copy-curl">Copy as cURL</button>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="panel.js"></script>
+</body>
+</html>
